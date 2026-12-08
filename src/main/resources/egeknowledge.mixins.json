@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.egeknowledge.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "PlayerSleepMixin"
+  ],
+  "client": [],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
