@@ -54,6 +54,7 @@ public final class QuestionScreen extends Screen {
     private Button checkButton;
     private Button skipButton;
     private Button sourceButton;
+    private Button fileButton;
     private Button doneButton;
 
     // layout
@@ -109,17 +110,21 @@ public final class QuestionScreen extends Screen {
         }
         if (!fields.isEmpty()) setFocused(fields.get(0));
 
-        int bw = 110;
-        int totalBtn = bw * 3 + 8 * 2;
+        int bw = 90;
+        int gap = 6;
+        int totalBtn = bw * 4 + gap * 3;
         int bx = (width - totalBtn) / 2;
         int by = height - 44;
         checkButton = addRenderableWidget(Button.builder(Component.literal("Проверить"), b -> sendAnswer())
                 .bounds(bx, by, bw, 20).build());
         skipButton = addRenderableWidget(Button.builder(Component.literal("Пропустить"), b -> sendSkip())
-                .bounds(bx + bw + 8, by, bw, 20).build());
+                .bounds(bx + bw + gap, by, bw, 20).build());
         sourceButton = addRenderableWidget(Button.builder(Component.literal("Источник"), b -> openSource())
-                .bounds(bx + 2 * (bw + 8), by, bw, 20).build());
+                .bounds(bx + 2 * (bw + gap), by, bw, 20).build());
         if (question.getSourceUrl().isEmpty()) sourceButton.active = false;
+        fileButton = addRenderableWidget(Button.builder(Component.literal("Файл"), b -> openFile())
+                .bounds(bx + 3 * (bw + gap), by, bw, 20).build());
+        fileButton.visible = question.hasFile() && question.hasFileUrl();
 
         doneButton = addRenderableWidget(Button.builder(Component.literal("Продолжить"), b -> onClose())
                 .bounds((width - 150) / 2, height / 2 + 40, 150, 20).build());
@@ -236,6 +241,7 @@ public final class QuestionScreen extends Screen {
         checkButton.visible = false;
         skipButton.visible = false;
         sourceButton.visible = false;
+        fileButton.visible = false;
         for (EditBox f : fields) f.visible = false;
     }
 
@@ -284,6 +290,14 @@ public final class QuestionScreen extends Screen {
         if (question.getSourceUrl().isEmpty()) return;
         try {
             Util.getPlatform().openUri(question.getSourceUrl());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void openFile() {
+        if (!question.hasFileUrl()) return;
+        try {
+            Util.getPlatform().openUri(question.getFileUrl());
         } catch (Exception ignored) {
         }
     }

@@ -52,6 +52,8 @@ public final class Question {
     private String file = "";
     @SerializedName("fileDescription")
     private String fileDescription = "";
+    @SerializedName("fileUrl")
+    private String fileUrl = "";
     private String explanation = "";
 
     public String getId() { return id; }
@@ -70,11 +72,13 @@ public final class Question {
     public String getSourceUrl() { return sourceUrl == null ? "" : sourceUrl; }
     public String getFile() { return file == null ? "" : file; }
     public String getFileDescription() { return fileDescription == null ? "" : fileDescription; }
+    public String getFileUrl() { return fileUrl == null ? "" : fileUrl; }
     public String getExplanation() { return explanation == null ? "" : explanation; }
 
     public boolean hasCode() { return !getCode().isEmpty(); }
     public boolean hasImage() { return !getImage().isEmpty(); }
     public boolean hasFile() { return !getFile().isEmpty(); }
+    public boolean hasFileUrl() { return !getFileUrl().isEmpty(); }
 
     /**
      * @return true when this question is structurally valid and can be used.
