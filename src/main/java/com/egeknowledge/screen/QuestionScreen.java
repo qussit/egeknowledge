@@ -3,6 +3,7 @@ package com.egeknowledge.screen;
 import com.egeknowledge.data.Question;
 import com.egeknowledge.networking.ClientNetworking;
 import com.egeknowledge.networking.EgeNetworking;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.Util;
@@ -10,10 +11,14 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The main task screen, styled after Minecraft. Shows the full condition,
@@ -39,6 +44,12 @@ public final class QuestionScreen extends Screen {
     private List<String> textLines = new ArrayList<>();
     private List<String> codeLines = new ArrayList<>();
     private List<String> fileLines = new ArrayList<>();
+
+    private ResourceLocation imageTexture;
+    private int imageWidth;
+    private int imageHeight;
+    private int texWidth;
+    private int texHeight;
 
     private Button checkButton;
     private Button skipButton;
@@ -72,6 +83,15 @@ public final class QuestionScreen extends Screen {
         fileLines = question.hasFile() ? wrap("Файл: " + question.getFile()
                 + (question.getFileDescription().isEmpty() ? "" : " — " + question.getFileDescription()), textWidth)
                 : new ArrayList<>();
+
+        loadImage(textWidth);
+
+        // total scrollable content height
+        int contentH = textLines.size() * 12;
+        if (imageHeight > 0) contentH += imageHeight + 8;
+        if (!codeLines.isEmpty()) contentH += 8 + codeLines.size() * 12;
+        if (!fileLines.isEmpty()) contentH += 8 + fileLines.size() * 12;
+        maxScroll = Math.max(0, contentH - (bodyBottom - bodyTop));
 
         // answer fields
         fields.clear();
@@ -130,6 +150,11 @@ public final class QuestionScreen extends Screen {
         for (String line : textLines) {
             g.drawString(font, line, bodyLeft + 4, y, color);
             y += 12;
+        }
+        if (imageTexture != null && imageWidth > 0 && imageHeight > 0) {
+            g.blit(imageTexture, bodyLeft + 4, y, imageWidth, imageHeight,
+                    0.0f, 0.0f, texWidth, texHeight, texWidth, texHeight);
+            y += imageHeight + 8;
         }
         if (!codeLines.isEmpty()) {
             y += 4;
@@ -281,6 +306,32 @@ public final class QuestionScreen extends Screen {
         if (v < 0) return 0;
         if (v > maxScroll) return maxScroll;
         return v;
+    }
+
+    /** Loads the question's attached image (if any) and registers it for rendering. */
+    private void loadImage(int maxWidth) {
+        imageTexture = null;
+        imageWidth = 0;
+        imageHeight = 0;
+        if (!question.hasImage()) return;
+        ResourceLocation loc = new ResourceLocation("egeknowledge",
+                "textures/gui/questions/" + question.getImage() + ".png");
+        try {
+            Optional<Resource> res = minecraft.getResourceManager().getResource(loc);
+            if (res.isEmpty()) return;
+            NativeImage img = NativeImage.read(res.get().open());
+            int texW = img.getWidth();
+            int texH = img.getHeight();
+            texWidth = texW;
+            texHeight = texH;
+            imageWidth = Math.max(1, Math.min(maxWidth, texW));
+            imageHeight = Math.max(1, (int) ((double) imageWidth * texH / texW));
+            ResourceLocation texLoc = new ResourceLocation("egeknowledge", "question/" + question.getId());
+            minecraft.getTextureManager().register(texLoc, new DynamicTexture(img));
+            imageTexture = texLoc;
+        } catch (Exception ignored) {
+            imageTexture = null;
+        }
     }
 
     private String formatTime(long ms) {

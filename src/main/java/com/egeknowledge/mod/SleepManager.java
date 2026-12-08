@@ -75,10 +75,16 @@ public final class SleepManager {
 
         Level level = player.level();
         if (!level.dimensionType().bedWorks()) return false;
-        if (!level.isNight() && !level.isThundering()) return false;
+        if (!level.isNight() && !level.isThundering()) {
+            LOGGER.info("[EGE Knowledge] Сон не перехвачен: сейчас не ночь (time={})", level.getDayTime() % 24000L);
+            return false;
+        }
 
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof BedBlock)) return false;
+        if (!(state.getBlock() instanceof BedBlock)) {
+            LOGGER.info("[EGE Knowledge] Сон не перехвачен: в позиции {} нет кровати", pos);
+            return false;
+        }
 
         // Replicate the hostile-mob check so we do not offer a task when the
         // player cannot actually sleep; leave the rest to vanilla.
@@ -92,9 +98,11 @@ public final class SleepManager {
         PlayerData data = EgeServer.data.getOrCreate(id);
         long day = level.getDayTime() / 24000L;
 
-        // One task per in-game night.
-        if (data.lastQuestionDay == (int) day) return false;
-        data.lastQuestionDay = (int) day;
+        // One task per in-game night (already resolved a task this night?).
+        if (data.lastQuestionDay == (int) day) {
+            LOGGER.info("[EGE Knowledge] Сон не перехвачен: задание в этот день ({}) уже было", day);
+            return false;
+        }
 
         Question question = EgeServer.questionManager.pick(data);
         if (question == null) {
@@ -129,6 +137,7 @@ public final class SleepManager {
             data.addHistory(new PlayerData.HistoryEntry(s.question.getId(), s.question.getNumber(),
                     s.question.getSource(), "correct", ms, System.currentTimeMillis()));
             RewardManager.Grant grant = EgeServer.rewards.grant(player, s.question, data);
+            markResolvedNight(player, data);
             EgeServer.data.save(player.getUUID());
 
             finishSleep(player, s.pos);
@@ -148,6 +157,7 @@ public final class SleepManager {
             data.recordOutcome(s.question.getNumber(), "wrong", ms);
             data.addHistory(new PlayerData.HistoryEntry(s.question.getId(), s.question.getNumber(),
                     s.question.getSource(), "wrong", ms, System.currentTimeMillis()));
+            markResolvedNight(player, data);
             EgeServer.data.save(player.getUUID());
 
             finishSleep(player, s.pos);
@@ -170,11 +180,17 @@ public final class SleepManager {
         data.recordOutcome(s.question.getNumber(), "skipped", ms);
         data.addHistory(new PlayerData.HistoryEntry(s.question.getId(), s.question.getNumber(),
                 s.question.getSource(), "skipped", ms, System.currentTimeMillis()));
+        markResolvedNight(player, data);
         EgeServer.data.save(player.getUUID());
 
         finishSleep(player, s.pos);
         sendResult(player, s, true, false, true, 0, null, null);
         sessions.remove(player.getUUID());
+    }
+
+    /** Records that the player resolved a task this in-game night. */
+    private static void markResolvedNight(ServerPlayer player, PlayerData data) {
+        data.lastQuestionDay = (int) (player.level().getDayTime() / 24000L);
     }
 
     /** Re-issues the real sleep with the interception bypassed. */
