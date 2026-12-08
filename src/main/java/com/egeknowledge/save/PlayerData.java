@@ -42,11 +42,6 @@ public final class PlayerData {
     public int currentStreak = 0;
     public int bestStreak = 0;
 
-    /** Day (world day) of the last resolved task. In-memory only (resets on
-     *  reload) so a stale value can never block a fresh session; it is set
-     *  when a task is resolved, not when it is first shown. */
-    public transient int lastQuestionDay = -1;
-
     /** Ids of the most recently shown tasks (for avoid-recent). */
     public List<String> recentIds = new ArrayList<>();
 
@@ -141,7 +136,6 @@ public final class PlayerData {
         timedCount = 0;
         currentStreak = 0;
         bestStreak = 0;
-        lastQuestionDay = -1;
         topics.clear();
         history.clear();
         recentIds.clear();

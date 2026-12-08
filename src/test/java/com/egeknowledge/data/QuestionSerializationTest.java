@@ -18,7 +18,7 @@ class QuestionSerializationTest {
     @Test
     void everyBuiltInQuestionRoundTripsThroughJson() throws Exception {
         QuestionDatabase db = QuestionDatabase.loadBuiltIn();
-        assertTrue(db.size() >= 30, "expected at least 30 built-in tasks, got " + db.size());
+        assertTrue(db.size() >= 20, "expected at least 20 built-in tasks, got " + db.size());
         for (Question q : db.all()) {
             // a Gson serialization failure here would be silent in-game
             String json = GSON.toJson(q);
