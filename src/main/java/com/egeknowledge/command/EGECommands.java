@@ -26,13 +26,15 @@ public final class EGECommands {
         dispatcher.register(Commands.literal("ege")
                 .executes(ctx -> {
                     ctx.getSource().sendSuccess(() -> Component.literal(
-                            "§a[EGE Knowledge] §f/ege stats · /ege topics · /ege reset · /ege reload · /ege selftest"), false);
+                            "§a[EGE Knowledge] §f/ege task — решить задание · /ege stats · /ege topics · /ege reset · /ege reload"), false);
                     return 1;
                 })
                 .then(Commands.literal("stats")
                         .executes(ctx -> openStats(ctx.getSource())))
                 .then(Commands.literal("topics")
                         .executes(ctx -> openTopics(ctx.getSource())))
+                .then(Commands.literal("task")
+                        .executes(ctx -> startTask(ctx.getSource())))
                 .then(Commands.literal("reset")
                         .executes(ctx -> reset(ctx.getSource())))
                 .then(Commands.literal("selftest")
@@ -62,6 +64,23 @@ public final class EGECommands {
         }
         ServerNetworking.sendTopics(player);
         return 1;
+    }
+
+    private static int startTask(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("Эту команду может выполнить только игрок."));
+            return 0;
+        }
+        if (EgeServer.sleep == null) {
+            source.sendFailure(Component.literal("Мод ещё не готов."));
+            return 0;
+        }
+        String id = EgeServer.sleep.startOnDemand(player);
+        if (id != null) {
+            source.sendSuccess(() -> Component.literal("§a[EGE Knowledge] Задание открыто: " + id), false);
+        }
+        return id != null ? 1 : 0;
     }
 
     private static int reset(CommandSourceStack source) {

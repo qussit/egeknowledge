@@ -39,17 +39,19 @@ public final class SleepManager {
 
     public static final class Session {
         public final Question question;
-        public final BlockPos pos;
+        public final BlockPos pos;       // null for on-demand (no bed)
+        public final boolean sleepAfter; // put the player to bed after resolving
         public final long startMs;
         public final int attempts; // -1 = unlimited
         public int attemptsUsed;
         public boolean resolved;
 
-        public Session(Question question, BlockPos pos, long startMs, int attempts) {
+        public Session(Question question, BlockPos pos, long startMs, int attempts, boolean sleepAfter) {
             this.question = question;
             this.pos = pos;
             this.startMs = startMs;
             this.attempts = attempts;
+            this.sleepAfter = sleepAfter;
         }
 
         public int attemptsLeft() {
@@ -60,6 +62,10 @@ public final class SleepManager {
 
     private final Set<UUID> bypass = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> onDemandCooldown = new ConcurrentHashMap<>();
+
+    /** Minimum delay between two on-demand tasks, to keep rewards balanced. */
+    private static final long ON_DEMAND_COOLDOWN_MS = 30_000L;
 
     /**
      * Called from the mixin at the start of {@code startSleepInBed}.
@@ -107,11 +113,44 @@ public final class SleepManager {
         data.remember(question.getId());
         EgeServer.data.markDirty(id);
 
-        Session session = new Session(question, pos, System.currentTimeMillis(), data.attempts);
+        Session session = new Session(question, pos, System.currentTimeMillis(), data.attempts, true);
         sessions.put(id, session);
         sendOpenQuestion(player, session.question, session.attempts);
         LOGGER.info("[EGE Knowledge] Перехват сна: игрок {}, задание {}", player.getGameProfile().getName(), question.getId());
         return true;
+    }
+
+    /**
+     * Starts a task on demand (via a command), with a short cooldown. There is
+     * no bed to return to, so the player is not put to sleep afterwards.
+     * @return the chosen question id, or null when unavailable / on cooldown.
+     */
+    public String startOnDemand(ServerPlayer player) {
+        if (!EgeServer.ready()) return null;
+        UUID id = player.getUUID();
+        if (sessions.containsKey(id)) return null; // already solving
+        long now = System.currentTimeMillis();
+        Long last = onDemandCooldown.get(id);
+        if (last != null && now - last < ON_DEMAND_COOLDOWN_MS) {
+            long left = (ON_DEMAND_COOLDOWN_MS - (now - last)) / 1000L + 1;
+            player.sendSystemMessage(Component.literal("§e[EGE Knowledge] Подождите ещё " + left + " с."));
+            return null;
+        }
+        PlayerData data = EgeServer.data.getOrCreate(id);
+        Question question = EgeServer.questionManager.pick(data);
+        if (question == null) {
+            player.sendSystemMessage(Component.literal("§e[EGE Knowledge] Нет заданий по выбранным темам."));
+            return null;
+        }
+        onDemandCooldown.put(id, now);
+        data.remember(question.getId());
+        EgeServer.data.markDirty(id);
+
+        Session session = new Session(question, null, System.currentTimeMillis(), data.attempts, false);
+        sessions.put(id, session);
+        sendOpenQuestion(player, session.question, session.attempts);
+        LOGGER.info("[EGE Knowledge] Задание по команде: игрок {}, задание {}", player.getGameProfile().getName(), question.getId());
+        return question.getId();
     }
 
     public void onAnswer(ServerPlayer player, String sessionId, List<String> answers) {
@@ -132,7 +171,7 @@ public final class SleepManager {
             RewardManager.Grant grant = EgeServer.rewards.grant(player, s.question, data);
             EgeServer.data.save(player.getUUID());
 
-            finishSleep(player, s.pos);
+            if (s.sleepAfter && s.pos != null) finishSleep(player, s.pos);
             sendResult(player, s, true, true, false, 0, null, grant);
             sessions.remove(player.getUUID());
             return;
@@ -151,7 +190,7 @@ public final class SleepManager {
                     s.question.getSource(), "wrong", ms, System.currentTimeMillis()));
             EgeServer.data.save(player.getUUID());
 
-            finishSleep(player, s.pos);
+            if (s.sleepAfter && s.pos != null) finishSleep(player, s.pos);
             sendResult(player, s, true, false, false, 0, String.join(", ", s.question.getAnswers()), null);
             sessions.remove(player.getUUID());
         } else {
@@ -173,7 +212,7 @@ public final class SleepManager {
                 s.question.getSource(), "skipped", ms, System.currentTimeMillis()));
         EgeServer.data.save(player.getUUID());
 
-        finishSleep(player, s.pos);
+        if (s.sleepAfter && s.pos != null) finishSleep(player, s.pos);
         sendResult(player, s, true, false, true, 0, null, null);
         sessions.remove(player.getUUID());
     }
