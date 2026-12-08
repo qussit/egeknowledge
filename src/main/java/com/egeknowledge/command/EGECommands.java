@@ -1,9 +1,11 @@
 package com.egeknowledge.command;
 
+import com.egeknowledge.data.Question;
 import com.egeknowledge.data.QuestionDatabase;
 import com.egeknowledge.mod.ConfigManager;
 import com.egeknowledge.mod.EgeServer;
 import com.egeknowledge.mod.QuestionManager;
+import com.egeknowledge.mod.SleepManager;
 import com.egeknowledge.networking.ServerNetworking;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
@@ -13,7 +15,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * {@code /ege} command family: open the statistics screen, the "Мой ЕГЭ"
- * settings, reset statistics, and reload the external task database.
+ * settings, reset statistics, reload the external task database, and a
+ * self-test that sends a task packet directly (to isolate networking issues).
  */
 public final class EGECommands {
 
@@ -23,7 +26,7 @@ public final class EGECommands {
         dispatcher.register(Commands.literal("ege")
                 .executes(ctx -> {
                     ctx.getSource().sendSuccess(() -> Component.literal(
-                            "§a[EGE Knowledge] §f/ege stats — статистика · /ege topics — Мой ЕГЭ · /ege reset — сбросить статистику · /ege reload — перечитать задания"), false);
+                            "§a[EGE Knowledge] §f/ege stats · /ege topics · /ege reset · /ege reload · /ege selftest"), false);
                     return 1;
                 })
                 .then(Commands.literal("stats")
@@ -32,6 +35,9 @@ public final class EGECommands {
                         .executes(ctx -> openTopics(ctx.getSource())))
                 .then(Commands.literal("reset")
                         .executes(ctx -> reset(ctx.getSource())))
+                .then(Commands.literal("selftest")
+                        .requires(src -> src.hasPermission(2))
+                        .executes(ctx -> selftest(ctx.getSource())))
                 .then(Commands.literal("reload")
                         .requires(src -> src.hasPermission(2))
                         .executes(ctx -> reload(ctx.getSource())))
@@ -67,6 +73,23 @@ public final class EGECommands {
         EgeServer.data.reset(player.getUUID());
         ServerNetworking.sendStats(player);
         source.sendSuccess(() -> Component.literal("§a[EGE Knowledge] Статистика сброшена."), false);
+        return 1;
+    }
+
+    /** Sends a task packet to the player directly, bypassing the sleep hook. */
+    private static int selftest(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("Эту команду может выполнить только игрок."));
+            return 0;
+        }
+        if (EgeServer.questions == null || EgeServer.questions.isEmpty()) {
+            source.sendFailure(Component.literal("База заданий пуста."));
+            return 0;
+        }
+        Question q = EgeServer.questions.all().get(0);
+        SleepManager.sendOpenQuestion(player, q, 3);
+        source.sendSuccess(() -> Component.literal("§a[EGE Knowledge] Отправлено тестовое задание: " + q.getId()), false);
         return 1;
     }
 

@@ -5,6 +5,8 @@ import com.egeknowledge.screen.StatisticsScreen;
 import com.egeknowledge.screen.TopicsScreen;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.network.chat.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Client side of the protocol: opens the task / statistics / settings screens
@@ -16,6 +18,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class ClientNetworking {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger("egeknowledge");
     private static QuestionScreen activeQuestionScreen;
 
     private ClientNetworking() {}
@@ -24,10 +27,12 @@ public final class ClientNetworking {
         ClientPlayNetworking.registerGlobalReceiver(EgeNetworking.OPEN_QUESTION,
                 (client, handler, buf, sender) -> {
                     EgeNetworking.QuestionDto dto = EgeNetworking.GSON.fromJson(buf.readUtf(), EgeNetworking.QuestionDto.class);
+                    LOGGER.info("[EGE Knowledge] Получен open_question ({}), поток {}", dto.sessionId, Thread.currentThread().getName());
                     client.execute(() -> {
                         QuestionScreen screen = new QuestionScreen(dto);
                         activeQuestionScreen = screen;
                         client.setScreen(screen);
+                        LOGGER.info("[EGE Knowledge] Экран задания открыт ({}), поток {}", dto.sessionId, Thread.currentThread().getName());
                     });
                 });
 

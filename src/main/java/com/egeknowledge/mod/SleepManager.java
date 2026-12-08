@@ -18,6 +18,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
@@ -32,6 +34,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * the client never grants itself anything.
  */
 public final class SleepManager {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("egeknowledge");
 
     public static final class Session {
         public final Question question;
@@ -104,7 +108,8 @@ public final class SleepManager {
 
         Session session = new Session(question, pos, System.currentTimeMillis(), data.attempts);
         sessions.put(id, session);
-        sendOpenQuestion(player, session);
+        sendOpenQuestion(player, session.question, session.attempts);
+        LOGGER.info("[EGE Knowledge] Перехват сна: игрок {}, задание {}", player.getGameProfile().getName(), question.getId());
         return true;
     }
 
@@ -199,11 +204,13 @@ public final class SleepManager {
 
     // --- networking -----------------------------------------------------------
 
-    private void sendOpenQuestion(ServerPlayer player, Session s) {
-        EgeNetworking.QuestionDto dto = new EgeNetworking.QuestionDto(s.question.getId(), s.attempts, s.question);
+    /** Sends the "open task screen" packet to a player. Static so it can be reused by diagnostics. */
+    public static void sendOpenQuestion(ServerPlayer player, Question question, int attempts) {
+        EgeNetworking.QuestionDto dto = new EgeNetworking.QuestionDto(question.getId(), attempts, question);
         FriendlyByteBuf buf = PacketByteBufs.create();
         buf.writeUtf(EgeNetworking.GSON.toJson(dto));
         ServerPlayNetworking.send(player, EgeNetworking.OPEN_QUESTION, buf);
+        LOGGER.info("[EGE Knowledge] open_question -> {}", player.getGameProfile().getName());
     }
 
     private void sendResult(ServerPlayer player, Session s, boolean resolved, boolean correct, boolean skipped,
